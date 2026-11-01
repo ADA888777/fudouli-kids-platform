@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { color-scheme: light; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-cream text-ink font-sans;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(108, 76, 241, 0.10), transparent 42%),
+      radial-gradient(circle at 88% 4%, rgba(255, 138, 61, 0.12), transparent 40%),
+      radial-gradient(circle at 70% 92%, rgba(27, 167, 224, 0.10), transparent 45%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  button { @apply font-sans; touch-action: manipulation; }
+  * { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { @apply outline-none ring-4 ring-ink/25 rounded-xl; }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 font-bold
+           shadow-pop-sm transition-all duration-150 active:translate-y-[3px] active:shadow-none
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:translate-y-0;
+  }
+  .btn-primary { @apply btn bg-ink text-cream hover:brightness-125; }
+  .btn-ghost { @apply btn bg-white text-ink border-2 border-ink/10 hover:border-ink/25; }
+  .card-surface { @apply bg-white rounded-blob border-2 border-ink/5 shadow-card; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold; }
+  .tile {
+    @apply w-full text-right rounded-2xl border-[3px] bg-white px-4 py-3 font-bold
+           transition-all duration-150 shadow-pop-sm active:translate-y-[3px] active:shadow-none;
+  }
+}
+
+/* قصاصات الاحتفال */
+.confetti-piece { position: fixed; top: -12vh; width: 11px; height: 16px; border-radius: 3px; animation: confetti-fall linear forwards; z-index: 60; pointer-events: none; }
+@keyframes confetti-fall { to { transform: translateY(115vh) rotate(760deg); opacity: 0; } }
+
+/* شريط التقدم */
+.bar-fill { transition: width .6s cubic-bezier(.2,.9,.3,1); }
+
+/* السحب والإفلات */
+.dragging { opacity: .45; transform: scale(.96); }
+.drop-active { @apply border-dashed scale-[1.02]; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
