@@ -3,6 +3,7 @@ import { Instruction } from '../shared'
 import { GoalBar } from './common'
 import type { SimProps } from './common'
 import { useProgress } from '../../../store/progress'
+import { playSound } from '../../../lib/sfx'
 
 /* ============ الحصالة وهدف الادخار ============ */
 const GOAL_IDEAS = [
@@ -25,7 +26,9 @@ export function PiggyBankSim({ goal, instructions, onFinish, resetKey }: SimProp
 
   function add(amount: number) {
     addToSavings(amount)
-    if (savings && savings.saved + amount >= savings.target && !done) {
+    const reachedNow = savings && savings.saved + amount >= savings.target
+    playSound(reachedNow ? 'celebrate' : 'points', state.sound)
+    if (reachedNow && !done) {
       setDone(true)
       onFinish({ correct: 1, total: 1 })
     }
@@ -99,6 +102,7 @@ const SHOP_ITEMS = [
 const BUDGET = 20
 
 export function ShopSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [cart, setCart] = useState<string[]>([])
   const [paid, setPaid] = useState(false)
   const [done, setDone] = useState(false)
@@ -110,12 +114,14 @@ export function ShopSim({ goal, instructions, onFinish, resetKey }: SimProps) {
 
   function toggle(id: string) {
     if (paid) return
+    playSound('tap', progress.sound)
     setCart((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
   }
 
   function pay() {
     setPaid(true)
     const success = boughtNeeds === needs.length && !overBudget
+    playSound(success ? 'celebrate' : 'complete', progress.sound)
     if (!done) {
       setDone(true)
       onFinish({
@@ -196,6 +202,7 @@ const TASKS = [
 ]
 
 export function DayPlannerSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [placed, setPlaced] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<string | null>(null)
   const [checked, setChecked] = useState(false)
@@ -204,6 +211,7 @@ export function DayPlannerSim({ goal, instructions, onFinish, resetKey }: SimPro
 
   function place(slotId: string) {
     if (!selected || checked) return
+    playSound('pop', progress.sound)
     setPlaced((p) => ({ ...p, [selected]: slotId }))
     setSelected(null)
   }
@@ -211,6 +219,7 @@ export function DayPlannerSim({ goal, instructions, onFinish, resetKey }: SimPro
   function check() {
     setChecked(true)
     const correct = TASKS.filter((t) => placed[t.id] === t.slot).length
+    playSound(correct === TASKS.length ? 'celebrate' : 'complete', progress.sound)
     onFinish({
       correct,
       total: TASKS.length,

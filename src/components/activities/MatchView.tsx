@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react'
 import type { MatchActivity } from '../../types/content'
 import { Instruction, shuffle } from './shared'
 import type { ViewProps } from './shared'
+import { playSound } from '../../lib/sfx'
+import { useProgress } from '../../store/progress'
 
 /** توصيل العناصر: اختر من العمود الأيمن ثم ما يقابله في الأيسر */
 export default function MatchView({ activity, onFinish, resetKey }: ViewProps<MatchActivity>) {
+  const { state: progress } = useProgress()
   const lefts = useMemo(() => shuffle(activity.pairs, 5 + resetKey), [activity, resetKey])
   const rights = useMemo(() => shuffle(activity.pairs, 23 + resetKey), [activity, resetKey])
 
@@ -17,6 +20,7 @@ export default function MatchView({ activity, onFinish, resetKey }: ViewProps<Ma
   function pickRight(pairId: string) {
     if (!activeLeft || solved.includes(pairId)) return
     if (activeLeft === pairId) {
+      playSound('correct', progress.sound)
       const next = [...solved, pairId]
       setSolved(next)
       setActiveLeft(null)
@@ -32,6 +36,7 @@ export default function MatchView({ activity, onFinish, resetKey }: ViewProps<Ma
         })
       }
     } else {
+      playSound('retry', progress.sound)
       setMistakes((m) => m + 1)
       setWrong(pairId)
       window.setTimeout(() => setWrong(null), 450)

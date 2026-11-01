@@ -13,6 +13,7 @@ import Confetti from './Confetti'
 import Speak from './Speak'
 import { useProgress } from '../store/progress'
 import { speak } from '../lib/speech'
+import { playSound } from '../lib/sfx'
 
 const TYPE_LABEL: Record<Activity['type'], string> = {
   mcq: 'اختيار من متعدد',
@@ -56,11 +57,18 @@ export default function ActivityRunner({
     const award = awardActivity(activity.id, r.correct, r.total, activity.points)
     setResult({ ...r, gained: award.gained })
     const percent = Math.round((r.correct / Math.max(1, r.total)) * 100)
-    if (percent >= 70) setConfetti((c) => c + 1)
-    speak(praise(percent), state.sound)
+    if (percent >= 70) {
+      setConfetti((c) => c + 1)
+      playSound('celebrate', state.sound)
+    } else {
+      playSound('complete', state.sound)
+    }
+    if (award.gained > 0) window.setTimeout(() => playSound('points', state.sound), 700)
+    window.setTimeout(() => speak(praise(percent), state.sound), 1100)
   }
 
   function retry() {
+    playSound('whoosh', state.sound)
     setResult(null)
     setResetKey((k) => k + 1)
   }

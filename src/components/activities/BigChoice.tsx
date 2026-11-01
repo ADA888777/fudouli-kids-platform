@@ -1,4 +1,6 @@
 import Speak from '../Speak'
+import { playSound } from '../../lib/sfx'
+import { useProgress } from '../../store/progress'
 
 export interface BigOption {
   id: string
@@ -93,11 +95,18 @@ export function ChoiceGrid({
   stateOf: (id: string) => OptionState
   onPick: (id: string) => void
 }) {
+  const { state } = useProgress()
   const layout = chooseLayout(options)
   return (
     <div className={layout === 'picture' ? 'grid grid-cols-2 gap-3 sm:gap-4' : 'space-y-3'}>
       {options.map((o) => (
-        <ChoiceCard key={o.id} option={o} state={stateOf(o.id)} onPick={() => onPick(o.id)} layout={layout} />
+        <ChoiceCard
+          key={o.id}
+          option={o}
+          state={stateOf(o.id)}
+          onPick={() => { playSound('tap', state.sound); onPick(o.id) }}
+          layout={layout}
+        />
       ))}
     </div>
   )

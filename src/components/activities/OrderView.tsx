@@ -3,8 +3,11 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { OrderActivity } from '../../types/content'
 import { FeedbackBox, Instruction, shuffle } from './shared'
 import type { ViewProps } from './shared'
+import { playSound } from '../../lib/sfx'
+import { useProgress } from '../../store/progress'
 
 export default function OrderView({ activity, onFinish, resetKey }: ViewProps<OrderActivity>) {
+  const { state: progress } = useProgress()
   const correctOrder = activity.items.map((i) => i.id)
   const [list, setList] = useState(() => {
     const s = shuffle(activity.items, 17 + resetKey)
@@ -19,11 +22,13 @@ export default function OrderView({ activity, onFinish, resetKey }: ViewProps<Or
     if (to < 0 || to >= list.length) return
     const next = [...list]
     ;[next[from], next[to]] = [next[to], next[from]]
+    playSound('pop', progress.sound)
     setList(next)
   }
 
   function check() {
     const correct = list.filter((it, i) => it.id === correctOrder[i]).length
+    playSound(correct === list.length ? 'celebrate' : 'complete', progress.sound)
     setChecked(true)
     onFinish({
       correct,

@@ -2,19 +2,24 @@ import { useMemo, useState } from 'react'
 import type { FindErrorActivity } from '../../types/content'
 import { Instruction, shuffle } from './shared'
 import type { ViewProps } from './shared'
+import { playSound } from '../../lib/sfx'
+import { useProgress } from '../../store/progress'
 
 export default function FindErrorView({ activity, onFinish, resetKey }: ViewProps<FindErrorActivity>) {
+  const { state: progress } = useProgress()
   const items = useMemo(() => shuffle(activity.items, 29 + resetKey), [activity, resetKey])
   const [picked, setPicked] = useState<string[]>([])
   const [checked, setChecked] = useState(false)
 
   function toggle(id: string) {
     if (checked) return
+    playSound('tap', progress.sound)
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   }
 
   function check() {
     const correct = items.filter((i) => i.isError === picked.includes(i.id)).length
+    playSound(correct === items.length ? 'celebrate' : 'complete', progress.sound)
     setChecked(true)
     onFinish({
       correct,

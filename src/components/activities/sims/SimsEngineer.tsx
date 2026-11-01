@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Instruction } from '../shared'
+import { playSound } from '../../../lib/sfx'
+import { useProgress } from '../../../store/progress'
 import { GoalBar } from './common'
 import type { SimProps } from './common'
 
@@ -13,6 +15,7 @@ const PARTS = [
 ]
 
 export function CircuitSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [chosen, setChosen] = useState<string[]>([])
   const [closed, setClosed] = useState(false)
   const [done, setDone] = useState(false)
@@ -27,6 +30,7 @@ export function CircuitSim({ goal, instructions, onFinish, resetKey }: SimProps)
 
   function finishIfLit(nextClosed: boolean) {
     if (hasAll && !hasJunk && nextClosed && !done) {
+      playSound('celebrate', progress.sound)
       setDone(true)
       onFinish({ correct: 1, total: 1 })
     }
@@ -62,7 +66,7 @@ export function CircuitSim({ goal, instructions, onFinish, resetKey }: SimProps)
             <button
               key={p.id}
               type="button"
-              onClick={() => { toggle(p.id); }}
+              onClick={() => { playSound('tap', progress.sound); toggle(p.id) }}
               aria-pressed={sel}
               className={`tile flex items-center gap-2 border-[3px] ${sel ? 'border-build bg-build-light' : 'border-ink/10'}`}
             >
@@ -103,6 +107,7 @@ const DIRS = [
 ]
 
 export function RobotPathSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [queue, setQueue] = useState<Cmd[]>([])
   const [pos, setPos] = useState({ x: 0, y: 0, dir: 0 })
   const [running, setRunning] = useState(false)
@@ -129,21 +134,25 @@ export function RobotPathSim({ goal, instructions, onFinish, resetKey }: SimProp
         const nx = cur.x + d.dx
         const ny = cur.y + d.dy
         if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) {
+          playSound('wrong', progress.sound)
           setMessage('⛔ اصطدم الروبوت بالحافة! جرّب أوامر أخرى.')
           setRunning(false)
           return
         }
         if (OBSTACLES.includes(`${nx},${ny}`)) {
+          playSound('wrong', progress.sound)
           setMessage('🧱 اصطدم الروبوت بصخرة! غيّر المسار.')
           setRunning(false)
           return
         }
         cur = { ...cur, x: nx, y: ny }
+        playSound('pop', progress.sound)
       }
       setPos(cur)
     }
     setRunning(false)
     if (cur.x === TARGET.x && cur.y === TARGET.y) {
+      playSound('celebrate', progress.sound)
       setMessage('🎉 وصل الروبوت إلى الهدف! برمجة ممتازة.')
       if (!done) { setDone(true); onFinish({ correct: 1, total: 1 }) }
     } else {
@@ -223,6 +232,7 @@ const BLOCKS = [
 ]
 
 export function TowerSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [stack, setStack] = useState<typeof BLOCKS>([])
   const [collapsed, setCollapsed] = useState(false)
   const [done, setDone] = useState(false)
@@ -235,10 +245,13 @@ export function TowerSim({ goal, instructions, onFinish, resetKey }: SimProps) {
     const next = [...stack, b]
     setStack(next)
     if (top && b.width > top.width) {
+      playSound('wrong', progress.sound)
       setCollapsed(true)
       return
     }
+    playSound('pop', progress.sound)
     if (next.length === BLOCKS.length && !done) {
+      playSound('celebrate', progress.sound)
       setDone(true)
       onFinish({ correct: 1, total: 1 })
     }
@@ -307,6 +320,7 @@ const SHAPES = [
 ]
 
 export function BridgeTestSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [mat, setMat] = useState<string | null>(null)
   const [shape, setShape] = useState<string | null>(null)
   const [result, setResult] = useState<'pass' | 'fail' | null>(null)
@@ -319,6 +333,7 @@ export function BridgeTestSim({ goal, instructions, onFinish, resetKey }: SimPro
   function test() {
     if (!m || !s) return
     const pass = score >= 4
+    playSound(pass ? 'celebrate' : 'wrong', progress.sound)
     setResult(pass ? 'pass' : 'fail')
     if (pass && !done) {
       setDone(true)

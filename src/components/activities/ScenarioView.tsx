@@ -5,6 +5,7 @@ import type { ViewProps } from './shared'
 import Speak from '../Speak'
 import { useProgress } from '../../store/progress'
 import { speak } from '../../lib/speech'
+import { playSound } from '../../lib/sfx'
 import { useEffect } from 'react'
 
 export default function ScenarioView({ activity, onFinish, resetKey }: ViewProps<ScenarioActivity>) {
@@ -26,8 +27,10 @@ export default function ScenarioView({ activity, onFinish, resetKey }: ViewProps
 
   function pick(id: string) {
     if (picked) return
+    const best = step.choices.find((c) => c.id === id)?.isBest
+    playSound(best ? 'correct' : 'retry', state.sound)
     setPicked(id)
-    if (step.choices.find((c) => c.id === id)?.isBest) setScore((s) => s + 1)
+    if (best) setScore((s) => s + 1)
   }
 
   function next() {

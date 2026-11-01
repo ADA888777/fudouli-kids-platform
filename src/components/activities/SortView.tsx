@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react'
 import type { SortActivity } from '../../types/content'
 import { Instruction, shuffle } from './shared'
 import type { ViewProps } from './shared'
+import { playSound } from '../../lib/sfx'
+import { useProgress } from '../../store/progress'
 
 export default function SortView({ activity, onFinish, resetKey }: ViewProps<SortActivity>) {
+  const { state: progress } = useProgress()
   const items = useMemo(() => shuffle(activity.items, 11 + resetKey), [activity, resetKey])
   const [placed, setPlaced] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<string | null>(null)
@@ -16,6 +19,7 @@ export default function SortView({ activity, onFinish, resetKey }: ViewProps<Sor
   function place(bucketId: string, itemId?: string) {
     const id = itemId ?? selected
     if (!id || checked) return
+    playSound('pop', progress.sound)
     setPlaced((p) => ({ ...p, [id]: bucketId }))
     setSelected(null)
   }
@@ -31,6 +35,7 @@ export default function SortView({ activity, onFinish, resetKey }: ViewProps<Sor
 
   function check() {
     const correct = items.filter((i) => placed[i.id] === i.bucketId).length
+    playSound(correct === items.length ? 'celebrate' : 'complete', progress.sound)
     setChecked(true)
     onFinish({
       correct,

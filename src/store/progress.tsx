@@ -89,6 +89,14 @@ interface Ctx {
   awardQuiz: (id: string, correct: number, total: number, pointsPerQuestion: number) => AwardResult
   setProfile: (p: { name?: string; avatar?: string }) => void
   setKidMode: (on: boolean) => void
+  /** يدمج تقدّماً قادماً من السحابة: تُؤخذ أفضل نتيجة لكل نشاط */
+  mergeRemote: (remote: {
+    activities: Record<string, ActivityRecord>
+    quizzes: Record<string, QuizRecord>
+    name?: string
+    avatar?: string
+  }) => void
+  markBadgesSeen: (ids: string[]) => void
   setSound: (on: boolean) => void
   setSavings: (goal: SavingsGoal | null) => void
   addToSavings: (amount: number) => void
@@ -165,6 +173,36 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, ...('name' in p ? { name: p.name ?? '' } : {}), ...(p.avatar ? { avatar: p.avatar } : {}) }))
   }, [])
 
+  const mergeRemote = useCallback<Ctx['mergeRemote']>((remote) => {
+    setState((prev) => {
+      const activities = { ...prev.activities }
+      for (const [id, r] of Object.entries(remote.activities)) {
+        const mine = activities[id]
+        if (!mine || r.points > mine.points) activities[id] = r
+      }
+      const quizzes = { ...prev.quizzes }
+      for (const [id, r] of Object.entries(remote.quizzes)) {
+        const mine = quizzes[id]
+        if (!mine || r.points > mine.points) quizzes[id] = r
+      }
+      const points =
+        Object.values(activities).reduce((s, r) => s + r.points, 0) +
+        Object.values(quizzes).reduce((s, r) => s + r.points, 0)
+      return {
+        ...prev,
+        activities,
+        quizzes,
+        points,
+        name: prev.name || remote.name || '',
+        avatar: prev.avatar !== '🦊' ? prev.avatar : (remote.avatar ?? prev.avatar),
+      }
+    })
+  }, [])
+
+  const markBadgesSeen = useCallback<Ctx['markBadgesSeen']>((ids) => {
+    setState((prev) => ({ ...prev, seenBadges: Array.from(new Set([...prev.seenBadges, ...ids])) }))
+  }, [])
+
   const setKidMode = useCallback<Ctx['setKidMode']>((on) => {
     setState((prev) => ({ ...prev, kidMode: on }))
   }, [])
@@ -191,8 +229,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<Ctx>(
-    () => ({ state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, setSavings, addToSavings, reset }),
-    [state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, setSavings, addToSavings, reset],
+    () => ({ state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, markBadgesSeen, mergeRemote, setSavings, addToSavings, reset }),
+    [state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, markBadgesSeen, mergeRemote, setSavings, addToSavings, reset],
   )
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>

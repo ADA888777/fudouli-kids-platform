@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Instruction } from '../shared'
+import { playSound } from '../../../lib/sfx'
+import { useProgress } from '../../../store/progress'
 import { GoalBar } from './common'
 import type { SimProps } from './common'
 
@@ -16,16 +18,19 @@ const PLANETS = [
 ]
 
 export function SolarSystemSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [visited, setVisited] = useState<string[]>([])
   const [active, setActive] = useState<(typeof PLANETS)[number] | null>(null)
   const [done, setDone] = useState(false)
 
   function visit(p: (typeof PLANETS)[number]) {
+    playSound('pop', progress.sound)
     setActive(p)
     setVisited((v) => {
       if (v.includes(p.id)) return v
       const next = [...v, p.id]
       if (next.length === PLANETS.length && !done) {
+        playSound('celebrate', progress.sound)
         setDone(true)
         onFinish({ correct: 1, total: 1 })
       }
@@ -84,6 +89,7 @@ const MIXES: Record<string, { name: string; hex: string }> = {
 const mixKey = (a: string, b: string) => [a, b].sort().join('+')
 
 export function ColorMixSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [picked, setPicked] = useState<string[]>([])
   const [found, setFound] = useState<string[]>([])
   const [done, setDone] = useState(false)
@@ -91,6 +97,7 @@ export function ColorMixSim({ goal, instructions, onFinish, resetKey }: SimProps
   const result = key ? MIXES[key] : null
 
   function toggle(id: string) {
+    playSound('tap', progress.sound)
     setPicked((p) => {
       if (p.includes(id)) return p.filter((x) => x !== id)
       const next = p.length >= 2 ? [p[1], id] : [...p, id]
@@ -100,7 +107,9 @@ export function ColorMixSim({ goal, instructions, onFinish, resetKey }: SimProps
           setFound((f) => {
             if (f.includes(k)) return f
             const nf = [...f, k]
+            playSound('correct', progress.sound)
             if (nf.length === Object.keys(MIXES).length && !done) {
+              playSound('celebrate', progress.sound)
               setDone(true)
               onFinish({ correct: 1, total: 1 })
             }
@@ -161,6 +170,7 @@ export function ColorMixSim({ goal, instructions, onFinish, resetKey }: SimProps
 
 /* ============ حالات المادة ============ */
 export function StatesMatterSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [temp, setTemp] = useState(20)
   const [seen, setSeen] = useState<string[]>(['سائلة'])
   const [done, setDone] = useState(false)
@@ -180,7 +190,9 @@ export function StatesMatterSim({ goal, instructions, onFinish, resetKey }: SimP
     setSeen((prev) => {
       if (prev.includes(s)) return prev
       const next = [...prev, s]
+      playSound('correct', progress.sound)
       if (next.length === 3 && !done) {
+        playSound('celebrate', progress.sound)
         setDone(true)
         onFinish({ correct: 1, total: 1 })
       }
@@ -234,12 +246,15 @@ const MAGNET_ITEMS = [
 ]
 
 export function MagnetSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [answers, setAnswers] = useState<Record<string, boolean>>({})
   const [done, setDone] = useState(false)
 
   function answer(id: string, guess: boolean) {
     if (answers[id] !== undefined) return
     const next = { ...answers, [id]: guess }
+    const it = MAGNET_ITEMS.find((x) => x.id === id)!
+    playSound(guess === it.magnetic ? 'correct' : 'retry', progress.sound)
     setAnswers(next)
     if (Object.keys(next).length === MAGNET_ITEMS.length && !done) {
       setDone(true)
@@ -306,6 +321,7 @@ const FLOAT_ITEMS = [
 ]
 
 export function WaterAirSim({ goal, instructions, onFinish, resetKey }: SimProps) {
+  const { state: progress } = useProgress()
   const [answers, setAnswers] = useState<Record<string, boolean>>({})
   const [done, setDone] = useState(false)
   const current = FLOAT_ITEMS.find((i) => answers[i.id] === undefined)
@@ -314,6 +330,7 @@ export function WaterAirSim({ goal, instructions, onFinish, resetKey }: SimProps
   function answer(guess: boolean) {
     if (!current) return
     const next = { ...answers, [current.id]: guess }
+    playSound(guess === current.floats ? 'correct' : 'retry', progress.sound)
     setAnswers(next)
     if (Object.keys(next).length === FLOAT_ITEMS.length && !done) {
       setDone(true)

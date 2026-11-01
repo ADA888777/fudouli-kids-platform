@@ -6,6 +6,7 @@ import { ChoiceGrid, QuestionPrompt, simplifyOptions } from './BigChoice'
 import type { BigOption, OptionState } from './BigChoice'
 import { useProgress } from '../../store/progress'
 import { speak } from '../../lib/speech'
+import { playSound } from '../../lib/sfx'
 
 export interface Step {
   id: string
@@ -64,12 +65,14 @@ export function StepQuestions({
       setSolved(true)
       if (!missed) setScore((s) => s + 1)
       onAnswer?.(step, !missed)
-      speak('أحسنت! إجابة صحيحة', state.sound)
+      playSound('correct', state.sound)
+      window.setTimeout(() => speak('أحسنت! إجابة صحيحة', state.sound), 620)
       return
     }
 
     setMissed(true)
-    speak('جرّب مرة ثانية', state.sound)
+    playSound(kid ? 'retry' : 'wrong', state.sound)
+    window.setTimeout(() => speak(kid ? 'جرّب مرة ثانية' : 'ليست صحيحة', state.sound), 420)
     if (kid) {
       // نُخفي الخيار الخاطئ ونترك الطفل يكمل حتى يصل للصحيح
       setEliminated((e) => [...e, id])
@@ -81,6 +84,7 @@ export function StepQuestions({
   }
 
   function next() {
+    playSound('whoosh', state.sound)
     if (isLast) {
       onFinish({ correct: score, total: steps.length })
     } else {
