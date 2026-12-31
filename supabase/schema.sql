@@ -82,7 +82,7 @@ create index if not exists questions_lesson_idx  on public.questions(lesson_id);
 create table if not exists public.child_progress (
   id            uuid primary key default gen_random_uuid(),
   profile_id    uuid not null references public.profiles(id) on delete cascade,
-  activity_id   text not null references public.activities(id) on delete cascade,
+  activity_id   text not null,
   lesson_id     text references public.lessons(id) on delete set null,
   world_id      text references public.learning_worlds(id) on delete set null,
   correct_count int not null default 0,
@@ -94,6 +94,7 @@ create table if not exists public.child_progress (
   updated_at    timestamptz not null default now(),
   unique (profile_id, activity_id)   -- يمنع تكرار سجل النشاط لنفس الطفل
 );
+alter table public.child_progress drop constraint if exists child_progress_activity_id_fkey;
 create index if not exists child_progress_profile_idx on public.child_progress(profile_id);
 
 -- ---------- 7) نتائج الاختبارات ----------
@@ -197,14 +198,14 @@ create or replace function public.apply_points() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   update public.profiles
-     set total_points = greatest(0, total_points + new.amount),
+     set total_points = greatest(0, total_points + new.amount - case when tg_op = 'UPDATE' then old.amount else 0 end),
          updated_at   = now()
    where id = new.profile_id;
   return new;
 end $$;
 
 drop trigger if exists trg_apply_points on public.points_transactions;
-create trigger trg_apply_points after insert on public.points_transactions
+create trigger trg_apply_points after insert or update of amount on public.points_transactions
 for each row execute function public.apply_points();
 
 -- إنشاء ملف شخصي تلقائياً عند تسجيل مستخدم جديد

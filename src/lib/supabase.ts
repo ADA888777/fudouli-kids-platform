@@ -61,6 +61,9 @@ export async function pullProgress(): Promise<RemoteProgress | null> {
     supabase.from('profiles').select('display_name, avatar, total_points').eq('id', session.id).maybeSingle(),
   ])
 
+  const failed = progress.error ?? quizzes.error ?? profile.error
+  if (failed) throw failed
+
   const activities: ProgressState['activities'] = {}
   for (const r of progress.data ?? []) {
     activities[r.activity_id] = {
@@ -144,7 +147,7 @@ export async function pushProgress(state: ProgressState): Promise<{ ok: boolean;
     if (pointRows.length) {
       const { error } = await supabase
         .from('points_transactions')
-        .upsert(pointRows, { onConflict: 'profile_id,source_key', ignoreDuplicates: true })
+        .upsert(pointRows, { onConflict: 'profile_id,source_key' })
       if (error) throw error
     }
     return { ok: true }

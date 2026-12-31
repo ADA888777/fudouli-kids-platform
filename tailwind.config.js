@@ -4,8 +4,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Baloo Bhaijaan 2', 'Tajawal', 'Segoe UI', 'Noto Kufi Arabic', 'Tahoma', 'Arial', 'system-ui', 'sans-serif'],
-        display: ['Baloo Bhaijaan 2', 'Tajawal', 'Segoe UI', 'Noto Kufi Arabic', 'Tahoma', 'Arial', 'sans-serif'],
+        sans: ['"Baloo Bhaijaan 2"', 'Tajawal', 'Segoe UI', 'Noto Kufi Arabic', 'Tahoma', 'Arial', 'system-ui', 'sans-serif'],
+        display: ['"Baloo Bhaijaan 2"', 'Tajawal', 'Segoe UI', 'Noto Kufi Arabic', 'Tahoma', 'Arial', 'sans-serif'],
       },
       colors: {
         cream: '#FFF8EE',
