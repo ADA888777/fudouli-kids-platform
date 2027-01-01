@@ -16,6 +16,8 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 export const isSupabaseEnabled = Boolean(url && anonKey)
 
+let switching = false
+let sessionPromise: Promise<{ id: string } | null> | null = null
 let clientPromise: Promise<SupabaseClient> | null = null
 
 /** يُحمَّل عميل Supabase عند الحاجة فقط حتى لا يُثقل الصفحة الأولى */
@@ -30,7 +32,12 @@ export async function getSupabase(): Promise<SupabaseClient | null> {
 }
 
 /** يضمن وجود جلسة — ينشئ حساباً مجهولاً للطفل إن لم توجد */
-export async function ensureSession(): Promise<{ id: string } | null> {
+export function ensureSession(): Promise<{ id: string } | null> {
+  sessionPromise ??= openSession().finally(() => { sessionPromise = null })
+  return sessionPromise
+}
+
+async function openSession(): Promise<{ id: string } | null> {
   const supabase = await getSupabase()
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
@@ -49,6 +56,55 @@ export interface RemoteProgress {
   avatar?: string
 }
 
+interface ActivityRow {
+  activity_id: string
+  correct_count: number
+  total_count: number
+  best_points: number
+  completed: boolean
+  attempts: number
+  updated_at: string
+}
+
+interface QuizRow {
+  quiz_id: string
+  correct_count: number
+  total_count: number
+  percent: number
+  best_points: number
+  attempts: number
+  taken_at: string
+}
+
+interface SharedRows {
+  activities: ActivityRow[]
+  quizzes: QuizRow[]
+  avatar?: string | null
+}
+
+function toRecords(sources: Pick<SharedRows, 'activities' | 'quizzes'>[]) {
+  const activities: ProgressState['activities'] = {}
+  const quizzes: ProgressState['quizzes'] = {}
+  for (const source of sources) {
+    for (const r of source.activities) {
+      if (activities[r.activity_id] && activities[r.activity_id].points >= r.best_points) continue
+      activities[r.activity_id] = {
+        correct: r.correct_count, total: r.total_count, points: r.best_points,
+        done: r.completed, attempts: r.attempts, at: r.updated_at,
+      }
+    }
+    for (const r of source.quizzes) {
+      if (quizzes[r.quiz_id] && quizzes[r.quiz_id].points >= r.best_points) continue
+      quizzes[r.quiz_id] = {
+        correct: r.correct_count, total: r.total_count, percent: r.percent,
+        points: r.best_points, attempts: r.attempts, at: r.taken_at,
+      }
+    }
+  }
+  const points = [...Object.values(activities), ...Object.values(quizzes)].reduce((sum, r) => sum + r.points, 0)
+  return { activities, quizzes, points }
+}
+
 /** يسحب تقدّم الطفل من السحابة */
 export async function pullProgress(): Promise<RemoteProgress | null> {
   const supabase = await getSupabase()
@@ -64,21 +120,12 @@ export async function pullProgress(): Promise<RemoteProgress | null> {
   const failed = progress.error ?? quizzes.error ?? profile.error
   if (failed) throw failed
 
-  const activities: ProgressState['activities'] = {}
-  for (const r of progress.data ?? []) {
-    activities[r.activity_id] = {
-      correct: r.correct_count, total: r.total_count, points: r.best_points,
-      done: r.completed, attempts: r.attempts, at: r.updated_at,
-    }
-  }
-
-  const quizMap: ProgressState['quizzes'] = {}
-  for (const r of quizzes.data ?? []) {
-    quizMap[r.quiz_id] = {
-      correct: r.correct_count, total: r.total_count, percent: r.percent,
-      points: r.best_points, attempts: r.attempts, at: r.taken_at,
-    }
-  }
+  const shared = await supabase.rpc('my_shared_progress')
+  const rows = (shared.data ?? null) as SharedRows | null
+  const { activities, quizzes: quizMap } = toRecords([
+    { activities: progress.data ?? [], quizzes: quizzes.data ?? [] },
+    ...(rows ? [rows] : []),
+  ])
 
   return {
     activities,
@@ -91,6 +138,7 @@ export async function pullProgress(): Promise<RemoteProgress | null> {
 
 /** يرفع التقدّم الحالي إلى السحابة */
 export async function pushProgress(state: ProgressState): Promise<{ ok: boolean; error?: string }> {
+  if (switching) return { ok: false }
   const supabase = await getSupabase()
   const session = await ensureSession()
   if (!supabase || !session) return { ok: false, error: 'الربط غير مفعّل' }
@@ -168,4 +216,45 @@ export async function pushBadges(badgeIds: string[]): Promise<void> {
       onConflict: 'profile_id,badge_id',
       ignoreDuplicates: true,
     })
+}
+
+export async function myProgressCode(): Promise<string | null> {
+  const supabase = await getSupabase()
+  const session = await ensureSession()
+  if (!supabase || !session) return null
+  const { data, error } = await supabase.rpc('my_progress_code')
+  return error ? null : (data as string)
+}
+
+export type CodeResult =
+  | { status: 'ok'; progress: Pick<ProgressState, 'activities' | 'quizzes' | 'points' | 'avatar'> }
+  | { status: 'missing' | 'limited' | 'error' }
+
+async function sendCode(code: string, join: boolean): Promise<CodeResult> {
+  const supabase = await getSupabase()
+  const session = await ensureSession()
+  if (!supabase || !session) return { status: 'error' }
+  const { data, error } = await supabase.rpc('use_progress_code', { p_code: code, p_join: join })
+  if (error) return { status: 'error' }
+  const result = data as SharedRows & { status: 'ok' | 'missing' | 'limited' }
+  if (result.status !== 'ok') return { status: result.status }
+  return { status: 'ok', progress: { ...toRecords([result]), avatar: result.avatar ?? '🦊' } }
+}
+
+export const findProgressCode = (code: string) => sendCode(code, false)
+
+export async function forgetSession(): Promise<void> {
+  switching = true
+  if (!isSupabaseEnabled) return
+  const supabase = await getSupabase()
+  await supabase?.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  Object.keys(window.localStorage)
+    .filter((key) => /^sb-.*-auth-token$/.test(key))
+    .forEach((key) => window.localStorage.removeItem(key))
+  clientPromise = null
+}
+
+export async function switchToCode(code: string): Promise<CodeResult> {
+  await forgetSession()
+  return sendCode(code, true)
 }

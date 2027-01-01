@@ -42,6 +42,14 @@ export interface ProgressState {
   savings: SavingsGoal | null
 }
 
+let frozen = false
+
+export function replaceStoredProgress(next: Partial<ProgressState> | null) {
+  frozen = true
+  if (next) window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...EMPTY, ...next }))
+  else window.localStorage.removeItem(STORAGE_KEY)
+}
+
 const EMPTY: ProgressState = {
   version: 1,
   name: '',
@@ -100,7 +108,6 @@ interface Ctx {
   setSound: (on: boolean) => void
   setSavings: (goal: SavingsGoal | null) => void
   addToSavings: (amount: number) => void
-  reset: () => void
 }
 
 const ProgressContext = createContext<Ctx | null>(null)
@@ -113,6 +120,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
+      if (frozen) return
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
       } catch {
@@ -223,14 +231,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  const reset = useCallback(() => {
-    setState({ ...EMPTY })
-    try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* تجاهل */ }
-  }, [])
-
   const value = useMemo<Ctx>(
-    () => ({ state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, markBadgesSeen, mergeRemote, setSavings, addToSavings, reset }),
-    [state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, markBadgesSeen, mergeRemote, setSavings, addToSavings, reset],
+    () => ({ state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, markBadgesSeen, mergeRemote, setSavings, addToSavings }),
+    [state, awardActivity, awardQuiz, setProfile, setKidMode, setSound, markBadgesSeen, mergeRemote, setSavings, addToSavings],
   )
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>
