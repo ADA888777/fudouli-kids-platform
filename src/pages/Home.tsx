@@ -6,6 +6,7 @@ import { earnedBadges, overallStats, worldStats } from '../lib/progressSelectors
 import ProgressBar from '../components/ProgressBar'
 import { WorldArt } from '../components/Illustration'
 import Speak from '../components/Speak'
+import { isSupabaseEnabled } from '../lib/supabase'
 
 const HOW = [
   { emoji: '🧭', title: 'اختر عالماً', text: 'أربعة عوالم مختلفة، لكل واحد لونه وشخصيته وتحدياته.' },
@@ -44,6 +45,9 @@ export default function Home() {
               text={`${state.name ? `أهلاً ${state.name}` : 'أهلاً يا مستكشف'}. اختر عالماً وابدأ اللعب والتعلّم.`}
             />
             <Link to="/achievements" className="btn-ghost"><Medal size={18} aria-hidden /> إنجازاتي</Link>
+            {isSupabaseEnabled && !started && (
+              <Link to="/code" className="btn-ghost"><span className="text-xl" aria-hidden>🔑</span> عندي رمز</Link>
+            )}
           </div>
         </div>
       </section>

@@ -7,6 +7,7 @@ import ActivityPage from './pages/ActivityPage'
 import QuizPage from './pages/QuizPage'
 import Achievements from './pages/Achievements'
 import Profile from './pages/Profile'
+import EnterCode from './pages/EnterCode'
 import NotFound from './pages/NotFound'
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/world/:worldId/:topicId/quiz" element={<QuizPage />} />
         <Route path="/achievements" element={<Achievements />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/code" element={<EnterCode />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

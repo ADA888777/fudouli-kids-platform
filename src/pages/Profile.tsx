@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Baby, Save, Trash2, Volume2 } from 'lucide-react'
-import { useProgress } from '../store/progress'
+import { replaceStoredProgress, useProgress } from '../store/progress'
+import { forgetSession, isSupabaseEnabled } from '../lib/supabase'
+import MyCode from '../components/MyCode'
 import { earnedBadges, overallStats } from '../lib/progressSelectors'
 
 const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐨', '🐵', '🦉', '🐙', '🦄', '🐝', '🐳', '🤖']
 
 export default function Profile() {
-  const { state, setProfile, setKidMode, setSound, reset } = useProgress()
+  const { state, setProfile, setKidMode, setSound } = useProgress()
   const [name, setName] = useState(state.name)
   const [saved, setSaved] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const stats = overallStats(state)
   const badges = earnedBadges(state).filter((b) => b.earned)
 
@@ -18,6 +21,13 @@ export default function Profile() {
     setProfile({ name: name.trim() })
     setSaved(true)
     window.setTimeout(() => setSaved(false), 1800)
+  }
+
+  async function clearAll() {
+    setClearing(true)
+    await forgetSession()
+    replaceStoredProgress(null)
+    window.location.assign('/')
   }
 
   return (
@@ -61,6 +71,8 @@ export default function Profile() {
           ))}
         </div>
       </section>
+
+      <MyCode />
 
       <section className="card-surface p-6">
         <h2 className="font-display text-lg font-extrabold">إعدادات التعلّم</h2>
@@ -113,7 +125,9 @@ export default function Profile() {
       <section className="card-surface p-6">
         <h2 className="font-display text-lg font-extrabold">بياناتك</h2>
         <p className="mt-1 text-sm font-bold leading-relaxed text-ink/65">
-          كل تقدّمك محفوظ داخل متصفح هذا الجهاز فقط، بدون حساب وبدون إرسال أي بيانات. يمكنك مسحه متى شئت.
+          {isSupabaseEnabled
+            ? 'الاسم والشخصية والنتائج محفوظة على هذا الجهاز وفي قاعدة بيانات المنصة، بدون بريد ولا كلمة مرور. زر المسح يبدأ من جديد على هذا الجهاز، والنتائج القديمة ترجع بالرمز السري فقط.'
+            : 'كل تقدّمك محفوظ داخل متصفح هذا الجهاز فقط، بدون حساب وبدون إرسال أي بيانات. يمكنك مسحه متى شئت.'}
         </p>
         {!confirming ? (
           <button type="button" className="btn-ghost mt-4 text-[#A32448]" onClick={() => setConfirming(true)}>
@@ -121,9 +135,9 @@ export default function Profile() {
           </button>
         ) : (
           <div className="mt-4 rounded-2xl bg-[#FFE4EC] p-4">
-            <p className="font-extrabold">متأكد؟ ستفقد كل النقاط والشارات.</p>
+            <p className="font-extrabold">متأكد؟ ستبدأ من الصفر على هذا الجهاز.</p>
             <div className="mt-3 flex gap-2">
-              <button type="button" className="btn bg-[#C62828] text-white" onClick={() => { reset(); setName(''); setConfirming(false) }}>
+              <button type="button" className="btn bg-[#C62828] text-white" disabled={clearing} onClick={clearAll}>
                 نعم، امسح الكل
               </button>
               <button type="button" className="btn-ghost" onClick={() => setConfirming(false)}>تراجع</button>

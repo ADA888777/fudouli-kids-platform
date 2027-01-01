@@ -116,7 +116,7 @@ const body = lines.filter((l) => l.startsWith('insert into public.'))
 const small = body.filter((l) => l.startsWith('insert into public.learning_worlds ') || l.startsWith('insert into public.badges '))
 const content = body.filter((l) => !small.includes(l))
 
-const schema = readFileSync(resolve(dir, 'schema.sql'), 'utf8')
+const schema = ['schema.sql', 'progress-codes.sql'].map((f) => readFileSync(resolve(dir, f), 'utf8')).join('\n')
 
 writeFileSync(
   resolve(dir, 'setup.sql'),
